@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Timer with Overtime & Analytics</title>
+    <style>
+        :root {
+            --bg: #0f0f1a;
+            --card-bg: #1a1a2e;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0b8;
+            --accent: #4cc9f0;
+            --warning: #f7b731;
+            --danger: #fc5c65;
+            --success: #2ecc71;
+            --overtime: #ff6b6b;
+            --waiting: #6c5ce7;
+            --border: #2a2a3e;
+            --button-primary: #4cc9f0;
+            --button-finish: #ff6b6b;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --font-mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            --font-sans: 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            background-image:
+                radial-gradient(ellipse at center, rgba(76, 201, 240, 0.06) 0%, transparent 70%),
+                radial-gradient(ellipse at bottom, rgba(108, 92, 231, 0.04) 0%, transparent 60%);
+            font-family: var(--font-sans);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 560px;
+            background: var(--card-bg);
+            border-radius: 28px;
+            padding: 40px 36px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--accent);
+            transition: background 0.5s ease, height 0.3s ease;
+            border-radius: 0 0 2px 2px;
+        }
+
+        .container.state-warning::before {
+            background: var(--warning);
+            height: 4px;
+            animation: pulse-bar 0.6s ease-in-out infinite;
+        }
+
+        .container.state-beeping::before {
+            background: var(--danger);
+            height: 5px;
+            animation: pulse-bar-fast 0.3s ease-in-out infinite;
+        }
+
+        .container.state-overtime::before {
+            background: var(--overtime);
+            height: 5px;
+            animation: pulse-bar 0.8s ease-in-out infinite;
+        }
+
+        .container.state-waiting::before {
+            background: var(--waiting);
+        }
+
+        .container.state-finished::before {
+            background: var(--success);
+        }
+
+        @keyframes pulse-bar {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        @keyframes pulse-bar-fast {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.1;
+            }
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header .title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: var(--text);
+        }
+
+        .question-badge {
+            background: var(--border);
+            color: var(--text-secondary);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            transition: all 0.3s ease;
+        }
+
+        .question-badge.active {
+            background: rgba(76, 201, 240, 0.15);
+            color: var(--accent);
+        }
+
+        .timer-section {
+            text-align: center;
+            margin: 28px 0 20px;
+            position: relative;
+        }
+
+        .timer-display {
+            font-family: var(--font-mono);
+            font-size: 7rem;
+            font-weight: 700;
+            letter-spacing: -2px;
+            line-height: 1;
+            transition: color 0.4s ease, transform 0.2s ease;
+            color: #ffffff;
+            position: relative;
+            display: inline-block;
+        }
+
+        .timer-display.warning {
+            color: var(--warning);
+            animation: subtle-pulse 1s ease-in-out infinite;
+        }
+
+        .timer-display.danger {
+            color: var(--danger);
+            animation: shake-pulse 0.5s ease-in-out infinite;
+        }
+
+        .timer-display.overtime {
+            color: var(--overtime);
+            animation: overtime-pulse 0.7s ease-in-out infinite;
+        }
+
+        .timer-display.waiting {
+            color: var(--waiting);
+        }
+
+        .timer-display .overtime-plus {
+            font-size: 4rem;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        @keyframes subtle-pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.03);
+            }
+        }
+
+        @keyframes shake-pulse {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            15% {
+                transform: translateX(-4px);
+            }
+
+            30% {
+                transform: translateX(4px);
+            }
+
+            45% {
+                transform: translateX(-3px);
+            }
+
+            60% {
+                transform: translateX(3px);
+            }
+
+            75% {
+                transform: translateX(-1px);
+            }
+
+            90% {
+                transform: translateX(1px);
+            }
+        }
+
+        @keyframes overtime-pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.55;
+            }
+        }
+
+        .phase-label {
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            transition: color 0.3s ease;
+        }
+
+        .phase-label.warning {
+            color: var(--warning);
+        }
+
+        .phase-label.danger {
+            color: var(--danger);
+        }
+
+        .phase-label.overtime {
+            color: var(--overtime);
+        }
+
+        .phase-label.waiting {
+            color: var(--waiting);
+        }
+
+        .countdown-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            transition: border-color 0.5s ease;
+            opacity: 0.4;
+        }
+
+        .countdown-ring.visible {
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .countdown-ring.warning {
+            border-color: rgba(247, 183, 49, 0.5);
+            animation: subtle-pulse 1s ease-in-out infinite;
+        }
+
+        .countdown-ring.danger {
+            border-color: rgba(252, 92, 101, 0.6);
+            animation: shake-pulse 0.5s ease-in-out infinite;
+        }
+
+        .countdown-ring.overtime {
+            border-color: rgba(255, 107, 107, 0.5);
+            animation: overtime-pulse 0.7s ease-in-out infinite;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        button {
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            padding: 13px 28px;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            outline: none;
+            min-width: 130px;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .btn-start {
+            background: var(--accent);
+            color: #000;
+            font-size: 1.1rem;
+            padding: 15px 40px;
+            letter-spacing: 0.6px;
+            box-shadow: 0 6px 24px rgba(76, 201, 240, 0.35);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            box-shadow: 0 10px 32px rgba(76, 201, 240, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn-next {
+            background: #ffffff;
+            color: #000;
+            font-size: 1rem;
+            padding: 13px 30px;
+            box-shadow: 0 4px 16px rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-next:hover:not(:disabled) {
+            box-shadow: 0 8px 24px rgba(255, 255, 255, 0.35);
+            transform: translateY(-2px);
+        }
+
+        .btn-next.skip-mode {
+            background: var(--warning);
+            color: #000;
+            box-shadow: 0 4px 16px rgba(247, 183, 49, 0.35);
+        }
+
+        .btn-finish {
+            background: transparent;
+            color: var(--button-finish);
+            border: 2px solid var(--button-finish);
+            box-shadow: none;
+            font-size: 0.9rem;
+            padding: 11px 22px;
+            min-width: auto;
+        }
+
+        .btn-finish:hover:not(:disabled) {
+            background: rgba(255, 107, 107, 0.1);
+            box-shadow: 0 4px 16px rgba(255, 107, 107, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Analytics Panel */
+        .analytics-panel {
+            display: none;
+            margin-top: 30px;
+            animation: fadeSlideIn 0.5s ease forwards;
+        }
+
+        .analytics-panel.visible {
+            display: block;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .analytics-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .analytics-header h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--success);
+            margin-bottom: 4px;
+        }
+
+        .analytics-header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card .stat-value {
+            font-family: var(--font-mono);
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1;
+        }
+
+        .stat-card .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 6px;
+        }
+
+        .stat-card.overtime-stat .stat-value {
+            color: var(--overtime);
+        }
+
+        .stat-card.avg-stat .stat-value {
+            color: var(--accent);
+        }
+
+        .question-table-wrap {
+            overflow-x: auto;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            max-height: 340px;
+            overflow-y: auto;
+        }
+
+        .question-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .question-table thead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .question-table th {
+            background: #1e1e36;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 12px 14px;
+            text-align: center;
+            font-size: 0.75rem;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .question-table td {
+            padding: 10px 14px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: #d0d0d8;
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+        }
+
+        .question-table tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .question-table .row-overtime {
+            background: rgba(255, 107, 107, 0.06);
+        }
+
+        .question-table .row-overtime td:first-child {
+            border-left: 3px solid var(--overtime);
+        }
+
+        .badge-overtime {
+            display: inline-block;
+            background: rgba(255, 107, 107, 0.2);
+            color: var(--overtime);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            font-family: var(--font-sans);
+        }
+
+        .badge-ontime {
+            display: inline-block;
+            background: rgba(46, 204, 113, 0.15);
+            color: var(--success);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            font-family: var(--font-sans);
+        }
+
+        .btn-reset {
+            display: block;
+            margin: 24px auto 0;
+            background: rgba(255, 255, 255, 0.06);
+            color: #ccc;
+            border: 1px solid var(--border);
+            padding: 11px 26px;
+            font-size: 0.9rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: var(--font-sans);
+            letter-spacing: 0.4px;
+        }
+
+        .btn-reset:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border-color: #555;
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-120px);
+            background: #1e1e36;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            letter-spacing: 0.4px;
+            z-index: 100;
+            transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 1px solid var(--border);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Responsive */
+        @media (max-width: 520px) {
+            .container {
+                padding: 24px 18px;
+                border-radius: 20px;
+            }
+
+            .timer-display {
+                font-size: 4.5rem;
+                letter-spacing: -1px;
+            }
+
+            .timer-display .overtime-plus {
+                font-size: 2.5rem;
+            }
+
+            .countdown-ring {
+                width: 150px;
+                height: 150px;
+            }
+
+            button {
+                padding: 11px 20px;
+                font-size: 0.9rem;
+                min-width: auto;
+            }
+
+            .btn-start {
+                padding: 13px 30px;
+                font-size: 1rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+            }
+
+            .stat-card {
+                padding: 12px 8px;
+            }
+
+            .stat-card .stat-value {
+                font-size: 1.4rem;
+            }
+
+            .question-table th,
+            .question-table td {
+                padding: 8px 6px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container" id="mainContainer">
+        <!-- Header -->
+        <div class="header">
+            <span class="title">⏱ Test Timer</span>
+            <span class="question-badge" id="questionBadge">Ready</span>
+        </div>
+
+        <!-- Timer Section -->
+        <div class="timer-section">
+            <div class="countdown-ring" id="countdownRing"></div>
+            <div class="timer-display" id="timerDisplay">1:30</div>
+            <div class="phase-label" id="phaseLabel">Ready to start</div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="button-row" id="buttonRow">
+            <button class="btn-start" id="btnStart" title="Start the test">▶ Start Test</button>
+            <button class="btn-next" id="btnNext" style="display:none;" title="Move to next question">Next Question
+                →</button>
+            <button class="btn-finish" id="btnFinish" style="display:none;"
+                title="Finish the test and see analytics">Finish Test</button>
+        </div>
+
+        <!-- Analytics Panel (hidden by default) -->
+        <div class="analytics-panel" id="analyticsPanel">
+            <div class="analytics-header">
+                <h2>📊 Test Analytics</h2>
+                <p>Complete breakdown of your test performance</p>
+            </div>
+            <div class="stats-grid" id="statsGrid"></div>
+            <div class="question-table-wrap">
+                <table class="question-table">
+                    <thead>
+                        <tr>
+                            <th>Q#</th>
+                            <th>Countdown Used</th>
+                            <th>Overtime</th>
+                            <th>Total Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+            <button class="btn-reset" id="btnReset">🔄 Start New Test</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function () {
+            // ──────────────────────────────────────
+            // DOM Elements
+            // ──────────────────────────────────────
+            const mainContainer = document.getElementById('mainContainer');
+            const timerDisplay = document.getElementById('timerDisplay');
+            const phaseLabel = document.getElementById('phaseLabel');
+            const questionBadge = document.getElementById('questionBadge');
+            const countdownRing = document.getElementById('countdownRing');
+            const btnStart = document.getElementById('btnStart');
+            const btnNext = document.getElementById('btnNext');
+            const btnFinish = document.getElementById('btnFinish');
+            const buttonRow = document.getElementById('buttonRow');
+            const analyticsPanel = document.getElementById('analyticsPanel');
+            const statsGrid = document.getElementById('statsGrid');
+            const tableBody = document.getElementById('tableBody');
+            const btnReset = document.getElementById('btnReset');
+            const toast = document.getElementById('toast');
+
+            // ──────────────────────────────────────
+            // Constants
+            // ──────────────────────────────────────
+            const COUNTDOWN_DURATION = 90; // 1 minute 30 seconds in seconds
+            const BEEPING_DURATION = 10; // 10 seconds of beeping
+            const WAITING_DURATION = 5; // 5 seconds wait between questions
+            const WARNING_THRESHOLD = 15; // last 15 seconds = warning color
+            const DANGER_THRESHOLD = 5; // last 5 seconds = danger/pulse
+
+            // ──────────────────────────────────────
+            // State
+            // ──────────────────────────────────────
+            const STATE = {
+                IDLE: 'idle',
+                COUNTING_DOWN: 'counting_down',
+                BEEPING: 'beeping',
+                OVERTIME: 'overtime',
+                WAITING: 'waiting',
+                FINISHED: 'finished',
+            };
+
+            let currentState = STATE.IDLE;
+            let currentQuestion = 0;
+            let phaseStartTime = null; // Date.now() when current phase started
+            let mainIntervalId = null;
+            let beepIntervalId = null;
+            let beepAudioTimeoutId = null;
+            let audioCtx = null;
+            let questionData = []; // Array of { questionNumber, countdownUsed, overtimeDuration, totalTime, wentOvertime }
+            let overtimeAccumulated = 0; // accumulated overtime seconds for current question
+            let countdownElapsedAtBeep = 0; // how much of countdown was used when beeping started
+
+            // ──────────────────────────────────────
+            // Audio Setup
+            // ──────────────────────────────────────
+            function getAudioContext() {
+                if (!audioCtx) {
+                    try {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    } catch (e) {
+                        console.warn('Web Audio API not available');
+                        return null;
+                    }
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => { });
+                }
+                return audioCtx;
+            }
+
+            function playBeep(durationMs = 220, frequency = 880) {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    // Oscillator - square wave for harshness
+                    const osc = ctx.createOscillator();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(frequency, now);
+                    // Gain envelope
+                    const gain = ctx.createGain();
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.55, now + 0.01); // quick attack
+                    gain.gain.setValueAtTime(0.55, now + durationMs / 1000 - 0.03);
+                    gain.gain.linearRampToValueAtTime(0, now + durationMs / 1000); // quick release
+                    // Connect
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + durationMs / 1000 + 0.05);
+                } catch (e) {
+                    console.warn('Beep play error:', e);
+                }
+            }
+
+            function startBeeping() {
+                stopBeeping();
+                // Immediate first beep
+                playBeep(240, 880);
+                // Then beep every 500ms (240ms on, 260ms off)
+                beepIntervalId = setInterval(() => {
+                    playBeep(240, 880);
+                }, 500);
+            }
+
+            function stopBeeping() {
+                if (beepIntervalId) {
+                    clearInterval(beepIntervalId);
+                    beepIntervalId = null;
+                }
+                if (beepAudioTimeoutId) {
+                    clearTimeout(beepAudioTimeoutId);
+                    beepAudioTimeoutId = null;
+                }
+            }
+
+            // ──────────────────────────────────────
+            // Toast
+            // ──────────────────────────────────────
+            let toastTimeout;
+            function showToast(message, durationMs = 2000) {
+                toast.textContent = message;
+                toast.classList.add('show');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, durationMs);
+            }
+
+            // ──────────────────────────────────────
+            // Formatting
+            // ──────────────────────────────────────
+            function formatTime(totalSeconds) {
+                const absSec = Math.abs(totalSeconds);
+                const mins = Math.floor(absSec / 60);
+                const secs = Math.floor(absSec % 60);
+                const sign = totalSeconds < 0 ? '-' : '';
+                return sign + mins + ':' + String(secs).padStart(2, '0');
+            }
+
+            function formatTimePrecise(totalSeconds) {
+                const absSec = Math.abs(totalSeconds);
+                const mins = Math.floor(absSec / 60);
+                const secs = Math.floor(absSec % 60);
+                const tenths = Math.floor((absSec % 1) * 10);
+                const sign = totalSeconds < 0 ? '-' : '';
+                return sign + mins + ':' + String(secs).padStart(2, '0') + '.' + tenths;
+            }
+
+            // ──────────────────────────────────────
+            // UI Updates
+            // ──────────────────────────────────────
+            function updateTimerDisplay(text, cssClass) {
+                timerDisplay.textContent = text;
+                timerDisplay.className = 'timer-display';
+                if (cssClass) timerDisplay.classList.add(cssClass);
+            }
+
+            function updatePhaseLabel(text, cssClass) {
+                phaseLabel.textContent = text;
+                phaseLabel.className = 'phase-label';
+                if (cssClass) phaseLabel.classList.add(cssClass);
+            }
+
+            function updateContainerState(cssClass) {
+                mainContainer.className = 'container';
+                if (cssClass) mainContainer.classList.add(cssClass);
+            }
+
+            function updateRing(cssClass) {
+                countdownRing.className = 'countdown-ring';
+                if (cssClass) countdownRing.classList.add(cssClass);
+            }
+
+            function updateQuestionBadge(text, active) {
+                questionBadge.textContent = text;
+                questionBadge.className = 'question-badge';
+                if (active) questionBadge.classList.add('active');
+            }
+
+            function setButtonsVisibility(showStart, showNext, showFinish, nextLabel, nextClass) {
+                btnStart.style.display = showStart ? '' : 'none';
+                btnNext.style.display = showNext ? '' : 'none';
+                btnFinish.style.display = showFinish ? '' : 'none';
+                if (nextLabel) btnNext.textContent = nextLabel;
+                btnNext.className = 'btn-next';
+                if (nextClass) btnNext.classList.add(nextClass);
+            }
+
+            // ──────────────────────────────────────
+            // State Machine: Enter State
+            // ──────────────────────────────────────
+            function enterIdleState() {
+                currentState = STATE.IDLE;
+                phaseStartTime = null;
+                stopBeeping();
+                if (mainIntervalId) clearInterval(mainIntervalId);
+                mainIntervalId = null;
+                overtimeAccumulated = 0;
+                countdownElapsedAtBeep = 0;
+
+                updateTimerDisplay('1:30', null);
+                updatePhaseLabel('Ready to start', null);
+                updateContainerState(null);
+                updateRing(null);
+                updateQuestionBadge('Ready', false);
+                setButtonsVisibility(true, false, false);
+                btnStart.disabled = false;
+            }
+
+            function enterCountingDownState() {
+                currentState = STATE.COUNTING_DOWN;
+                phaseStartTime = Date.now();
+                overtimeAccumulated = 0;
+                countdownElapsedAtBeep = 0;
+                stopBeeping();
+
+                updatePhaseLabel('Countdown', null);
+                updateContainerState(null);
+                updateRing('visible');
+                updateQuestionBadge('Question ' + currentQuestion, true);
+                setButtonsVisibility(false, true, true, 'Finish Early →', 'skip-mode');
+                btnNext.disabled = false;
+                btnFinish.disabled = false;
+
+                startMainLoop();
+            }
+
+            function enterBeepingState() {
+                currentState = STATE.BEEPING;
+                phaseStartTime = Date.now();
+                countdownElapsedAtBeep = COUNTDOWN_DURATION; // used full countdown
+                overtimeAccumulated = 0;
+                startBeeping();
+
+                updateTimerDisplay('0:00', 'danger');
+                updatePhaseLabel('⏰ TIME\'S UP — BEEPING!', 'danger');
+                updateContainerState('state-beeping');
+                updateRing('danger');
+                setButtonsVisibility(false, true, true, 'Next Question →', null);
+                btnNext.disabled = false;
+                btnFinish.disabled = false;
+
+                startMainLoop();
+            }
+
+            function enterOvertimeState() {
+                currentState = STATE.OVERTIME;
+                phaseStartTime = Date.now();
+                overtimeAccumulated = 0;
+                stopBeeping();
+
+                updatePhaseLabel('⚠ OVERTIME — Counting Up', 'overtime');
+                updateContainerState('state-overtime');
+                updateRing('overtime');
+                updateTimerDisplay('+0:00', 'overtime');
+                setButtonsVisibility(false, true, true, 'Done with Question ✓', null);
+                btnNext.disabled = false;
+                btnFinish.disabled = false;
+
+                startMainLoop();
+            }
+
+            function enterWaitingState() {
+                currentState = STATE.WAITING;
+                phaseStartTime = Date.now();
+                overtimeAccumulated = 0;
+                stopBeeping();
+
+                updatePhaseLabel('Get ready... Next question soon', 'waiting');
+                updateContainerState('state-waiting');
+                updateRing(null);
+                updateQuestionBadge('Next: Q' + (currentQuestion + 1), false);
+                setButtonsVisibility(false, false, true);
+                btnFinish.disabled = false;
+
+                startMainLoop();
+            }
+
+            function enterFinishedState() {
+                currentState = STATE.FINISHED;
+                phaseStartTime = null;
+                stopBeeping();
+                if (mainIntervalId) clearInterval(mainIntervalId);
+                mainIntervalId = null;
+
+                updateTimerDisplay('—', null);
+                updatePhaseLabel('Test Complete', null);
+                updateContainerState('state-finished');
+                updateRing(null);
+                updateQuestionBadge('Finished', false);
+                setButtonsVisibility(false, false, false);
+
+                renderAnalytics();
+                analyticsPanel.classList.add('visible');
+                btnReset.style.display = 'block';
+            }
+
+            // ──────────────────────────────────────
+            // Main Loop
+            // ──────────────────────────────────────
+            function startMainLoop() {
+                if (mainIntervalId) clearInterval(mainIntervalId);
+                mainIntervalId = setInterval(tick, 80); // ~12.5 updates/sec for smooth display
+            }
+
+            function tick() {
+                const now = Date.now();
+                const elapsedSec = (now - phaseStartTime) / 1000;
+
+                switch (currentState) {
+                    case STATE.COUNTING_DOWN: {
+                        const remaining = COUNTDOWN_DURATION - elapsedSec;
+                        if (remaining <= 0) {
+                            // Transition to beeping
+                            clearInterval(mainIntervalId);
+                            mainIntervalId = null;
+                            enterBeepingState();
+                            return;
+                        }
+                        // Update display
+                        updateTimerDisplay(formatTime(remaining), remaining <= DANGER_THRESHOLD ? 'danger' :
+                            remaining <= WARNING_THRESHOLD ? 'warning' : null);
+                        updatePhaseLabel(remaining <= DANGER_THRESHOLD ? '⏰ Almost out of time!' :
+                            remaining <= WARNING_THRESHOLD ? '⚠ Running low on time' : 'Countdown',
+                            remaining <= DANGER_THRESHOLD ? 'danger' : remaining <= WARNING_THRESHOLD ? 'warning' :
+                                null);
+                        updateContainerState(remaining <= DANGER_THRESHOLD ? 'state-beeping' : remaining <=
+                            WARNING_THRESHOLD ? 'state-warning' : null);
+                        updateRing(remaining <= DANGER_THRESHOLD ? 'danger' : remaining <= WARNING_THRESHOLD ?
+                            'warning' : 'visible');
+                        break;
+                    }
+                    case STATE.BEEPING: {
+                        const beepElapsed = elapsedSec;
+                        if (beepElapsed >= BEEPING_DURATION) {
+                            // Transition to overtime
+                            clearInterval(mainIntervalId);
+                            mainIntervalId = null;
+                            enterOvertimeState();
+                            return;
+                        }
+                        // Keep display at 0:00, flashing handled by CSS animation
+                        updateTimerDisplay('0:00', 'danger');
+                        break;
+                    }
+                    case STATE.OVERTIME: {
+                        overtimeAccumulated = elapsedSec;
+                        const displayText = '+' + formatTime(elapsedSec);
+                        updateTimerDisplay(displayText, 'overtime');
+                        break;
+                    }
+                    case STATE.WAITING: {
+                        const waitRemaining = WAITING_DURATION - elapsedSec;
+                        if (waitRemaining <= 0) {
+                            // Auto-start next question
+                            clearInterval(mainIntervalId);
+                            mainIntervalId = null;
+                            currentQuestion++;
+                            enterCountingDownState();
+                            return;
+                        }
+                        updateTimerDisplay(Math.ceil(waitRemaining).toString(), 'waiting');
+                        updatePhaseLabel('Next question in ' + Math.ceil(waitRemaining) + '...', 'waiting');
+                        break;
+                    }
+                    default:
+                        break;
+                }
+            }
+
+            // ──────────────────────────────────────
+            // Actions
+            // ──────────────────────────────────────
+            function recordQuestionData(countdownUsed, overtimeDur, wentOvertime) {
+                const totalTime = countdownUsed + overtimeDur;
+                questionData.push({
+                    questionNumber: currentQuestion,
+                    countdownUsed: countdownUsed,
+                    overtimeDuration: overtimeDur,
+                    totalTime: totalTime,
+                    wentOvertime: wentOvertime,
+                });
+            }
+
+            function finishCurrentQuestion(skipBeeping = false) {
+                // Record data for the current question based on state
+                const now = Date.now();
+                let countdownUsed;
+                let overtimeDur;
+                let wentOvertime;
+
+                if (currentState === STATE.COUNTING_DOWN) {
+                    const elapsedSec = (now - phaseStartTime) / 1000;
+                    countdownUsed = Math.min(elapsedSec, COUNTDOWN_DURATION);
+                    overtimeDur = 0;
+                    wentOvertime = false;
+                } else if (currentState === STATE.BEEPING) {
+                    countdownUsed = countdownElapsedAtBeep;
+                    overtimeDur = 0;
+                    wentOvertime = false;
+                } else if (currentState === STATE.OVERTIME) {
+                    countdownUsed = countdownElapsedAtBeep;
+                    overtimeDur = overtimeAccumulated;
+                    wentOvertime = true;
+                } else {
+                    // Shouldn't happen, but handle gracefully
+                    countdownUsed = 0;
+                    overtimeDur = 0;
+                    wentOvertime = false;
+                }
+
+                recordQuestionData(countdownUsed, overtimeDur, wentOvertime);
+
+                // Stop current phase
+                stopBeeping();
+                if (mainIntervalId) clearInterval(mainIntervalId);
+                mainIntervalId = null;
+                overtimeAccumulated = 0;
+                countdownElapsedAtBeep = 0;
+
+                // Enter waiting state
+                enterWaitingState();
+            }
+
+            function finishTest() {
+                // Record current in-progress question if any
+                if (currentState === STATE.COUNTING_DOWN || currentState === STATE.BEEPING || currentState ===
+                    STATE.OVERTIME) {
+                    const now = Date.now();
+                    let countdownUsed, overtimeDur, wentOvertime;
+                    if (currentState === STATE.COUNTING_DOWN) {
+                        const elapsedSec = (now - phaseStartTime) / 1000;
+                        countdownUsed = Math.min(elapsedSec, COUNTDOWN_DURATION);
+                        overtimeDur = 0;
+                        wentOvertime = false;
+                    } else if (currentState === STATE.BEEPING) {
+                        countdownUsed = countdownElapsedAtBeep;
+                        overtimeDur = 0;
+                        wentOvertime = false;
+                    } else if (currentState === STATE.OVERTIME) {
+                        countdownUsed = countdownElapsedAtBeep;
+                        overtimeDur = overtimeAccumulated;
+                        wentOvertime = true;
+                    } else {
+                        countdownUsed = 0;
+                        overtimeDur = 0;
+                        wentOvertime = false;
+                    }
+                    recordQuestionData(countdownUsed, overtimeDur, wentOvertime);
+                }
+
+                enterFinishedState();
+            }
+
+            function resetTest() {
+                stopBeeping();
+                if (mainIntervalId) clearInterval(mainIntervalId);
+                mainIntervalId = null;
+                currentQuestion = 0;
+                questionData = [];
+                overtimeAccumulated = 0;
+                countdownElapsedAtBeep = 0;
+                phaseStartTime = null;
+                analyticsPanel.classList.remove('visible');
+                btnReset.style.display = 'none';
+                enterIdleState();
+                updateTimerDisplay('1:30', null);
+                updatePhaseLabel('Ready to start', null);
+                updateContainerState(null);
+                updateRing(null);
+                updateQuestionBadge('Ready', false);
+                setButtonsVisibility(true, false, false);
+            }
+
+            // ──────────────────────────────────────
+            // Analytics Rendering
+            // ──────────────────────────────────────
+            function renderAnalytics() {
+                if (questionData.length === 0) {
+                    statsGrid.innerHTML =
+                        '<div class="stat-card"><div class="stat-value">—</div><div class="stat-label">No Data</div></div>';
+                    tableBody.innerHTML =
+                        '<tr><td colspan="5" style="padding:30px;color:#666;">No questions recorded.</td></tr>';
+                    return;
+                }
+
+                const totalQuestions = questionData.length;
+                const totalTimeAll = questionData.reduce((sum, q) => sum + q.totalTime, 0);
+                const totalOvertimeAll = questionData.reduce((sum, q) => sum + q.overtimeDuration, 0);
+                const overtimeCount = questionData.filter(q => q.wentOvertime).length;
+                const avgTime = totalTimeAll / totalQuestions;
+                const avgCountdown = questionData.reduce((sum, q) => sum + q.countdownUsed, 0) / totalQuestions;
+
+                statsGrid.innerHTML = `
+                    <div class="stat-card">
+                        <div class="stat-value">${totalQuestions}</div>
+                        <div class="stat-label">Total Questions</div>
+                    </div>
+                    <div class="stat-card avg-stat">
+                        <div class="stat-value">${formatTimePrecise(avgTime)}</div>
+                        <div class="stat-label">Avg Time / Q</div>
+                    </div>
+                    <div class="stat-card overtime-stat">
+                        <div class="stat-value">${overtimeCount}</div>
+                        <div class="stat-label">Went Overtime</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${formatTime(totalOvertimeAll)}</div>
+                        <div class="stat-label">Total Overtime</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${formatTime(totalTimeAll)}</div>
+                        <div class="stat-label">Total Test Time</div>
+                    </div>
+                    <div class="stat-card avg-stat">
+                        <div class="stat-value">${formatTimePrecise(avgCountdown)}</div>
+                        <div class="stat-label">Avg Countdown Used</div>
+                    </div>
+                `;
+
+                tableBody.innerHTML = questionData.map((q, idx) => {
+                    const rowClass = q.wentOvertime ? 'row-overtime' : '';
+                    const statusBadge = q.wentOvertime ?
+                        '<span class="badge-overtime">OVERTIME</span>' :
+                        '<span class="badge-ontime">On Time</span>';
+                    const countdownDisplay = formatTimePrecise(q.countdownUsed);
+                    const overtimeDisplay = q.wentOvertime ? '+' + formatTimePrecise(q.overtimeDuration) :
+                        '—';
+                    const totalDisplay = formatTimePrecise(q.totalTime);
+                    return `
+                        <tr class="${rowClass}">
+                            <td><strong>#${q.questionNumber}</strong></td>
+                            <td>${countdownDisplay}</td>
+                            <td>${overtimeDisplay}</td>
+                            <td>${totalDisplay}</td>
+                            <td>${statusBadge}</td>
+                        </tr>`;
+                }).join('');
+            }
+
+            // ──────────────────────────────────────
+            // Event Listeners
+            // ──────────────────────────────────────
+            btnStart.addEventListener('click', () => {
+                if (currentState !== STATE.IDLE) return;
+                // Initialize audio context on user gesture
+                getAudioContext();
+                currentQuestion = 1;
+                questionData = [];
+                analyticsPanel.classList.remove('visible');
+                btnReset.style.display = 'none';
+                enterCountingDownState();
+                showToast('Test started! Question ' + currentQuestion);
+            });
+
+            btnNext.addEventListener('click', () => {
+                if (currentState === STATE.COUNTING_DOWN) {
+                    // User finished early
+                    showToast('Finished early! Moving on...');
+                    finishCurrentQuestion();
+                } else if (currentState === STATE.BEEPING) {
+                    // User acknowledged the beep, move on
+                    showToast('Moving to next question...');
+                    finishCurrentQuestion();
+                } else if (currentState === STATE.OVERTIME) {
+                    // User finished during overtime
+                    showToast('Question complete! Moving on...');
+                    finishCurrentQuestion();
+                }
+            });
+
+            btnFinish.addEventListener('click', () => {
+                if (currentState === STATE.IDLE || currentState === STATE.WAITING && questionData.length ===
+                    0) {
+                    showToast('No data to show yet.');
+                    return;
+                }
+                if (currentState === STATE.FINISHED) return;
+                if (questionData.length === 0 && currentState === STATE.WAITING) {
+                    showToast('No questions completed yet.');
+                    return;
+                }
+                finishTest();
+                showToast('Test finished! Here are your analytics.');
+            });
+
+            btnReset.addEventListener('click', () => {
+                resetTest();
+                showToast('Ready for a new test!');
+            });
+
+            // ──────────────────────────────────────
+            // Keyboard shortcuts
+            // ──────────────────────────────────────
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.code === 'Space') {
+                    if (currentState === STATE.IDLE && btnStart.style.display !== 'none') {
+                        e.preventDefault();
+                        btnStart.click();
+                    } else if ((currentState === STATE.COUNTING_DOWN || currentState === STATE.BEEPING ||
+                        currentState === STATE.OVERTIME) && btnNext.style.display !== 'none') {
+                        e.preventDefault();
+                        btnNext.click();
+                    }
+                }
+                if (e.key === 'f' && e.ctrlKey && currentState !== STATE.IDLE && currentState !== STATE
+                    .FINISHED) {
+                    e.preventDefault();
+                    btnFinish.click();
+                }
+            });
+
+            // ──────────────────────────────────────
+            // Initialize
+            // ──────────────────────────────────────
+            enterIdleState();
+            updateTimerDisplay('1:30', null);
+            updatePhaseLabel('Ready to start', null);
+            updateContainerState(null);
+            updateRing(null);
+            updateQuestionBadge('Ready', false);
+            setButtonsVisibility(true, false, false);
+
+            console.log('✅ Test Timer ready. Press "Start Test" to begin.');
+            console.log('   Flow: Countdown (1:30) → Beeping (10s) → Overtime (∞) → Wait (5s) → Repeat');
+            console.log('   Shortcuts: Enter/Space = primary action | Ctrl+F = Finish Test');
+        })();
+    </script>
+</body>
+
+</html>
